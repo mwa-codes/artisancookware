@@ -4,6 +4,7 @@ import { TrustBar } from "@/components/TrustBar";
 import { FeaturedProducts } from "@/components/FeaturedProducts";
 import { CategoriesHome } from "@/components/CategoriesHome";
 import { ProcessSection } from "@/components/ProcessSection";
+import { FromFireShowcase } from "@/components/FromFireShowcase";
 import { AboutSnippet } from "@/components/AboutSnippet";
 import { CertificationsStrip } from "@/components/CertificationsStrip";
 import { InquirySection } from "@/components/InquirySection";
@@ -72,6 +73,7 @@ export default async function HomePage() {
             <FeaturedProducts products={gridProducts} />
             <CategoriesHome categories={categories} productCounts={productCounts} />
             <ProcessSection />
+            <FromFireShowcase />
             <AboutSnippet />
             <CertificationsStrip />
             <InquirySection productOptions={productOptions} />
