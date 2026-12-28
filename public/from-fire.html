@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Artisan Cookware: from fire to form</title>
+<meta name="claude:search" content="Interactive 3D artwork for Artisan Cookware: aluminium ingots melt into glowing particles and take the shape of a lidded pot. Drag to turn, tap the floor for ripples, choose a stage.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&display=swap">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:#080a11;color:#e8edf3;font:14px/1.5 system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;touch-action:none;cursor:grab}
+header,footer{position:fixed;left:0;right:0;padding:0 22px;pointer-events:none;text-shadow:0 1px 12px #000}
+header{top:env(safe-area-inset-top,0px);padding-top:20px}
+h1{font:400 clamp(30px,6vw,58px)/1.05 Marcellus,Georgia,serif;margin:0}
+header p{margin:6px 0 0;color:#9fb0c6}
+footer{bottom:env(safe-area-inset-bottom,0px);padding-bottom:14px;text-align:center}
+#cap{font:400 clamp(17px,2.6vw,23px) Marcellus,Georgia,serif;min-height:1.6em}
+nav{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;margin:10px 0 6px;pointer-events:auto}
+button{background:none;border:0;border-top:2px solid #ffffff26;color:#9fb0c6;font:inherit;padding:10px 14px;min-width:68px;cursor:pointer}
+button[aria-pressed=true]{color:#ffe3a8;border-color:#ff7a1a}
+button:focus-visible{outline:2px solid #ffe3a8}
+small{color:#7687a0;display:block}
+</style></head><body>
+<header><h1>Artisan Cookware</h1><p>Aluminium cookware, made in Gujranwala</p></header>
+<footer><div id="cap" aria-live="polite"></div>
+<nav><button data-s="0">Ingot</button><button data-s="1">Melt</button><button data-s="2">Form</button><button data-s="3">Pot</button><button id="play">Pause</button></nav>
+<small>Drag to turn, pinch or scroll to zoom, tap the floor. An artistic picture, not a record of the factory process.</small></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+const $=s=>document.querySelector(s),R=Math.random,T=THREE,V=(x,y)=>new T.Vector2(x,y);
+let ren;try{ren=new T.WebGLRenderer({antialias:true})}catch(e){$('#cap').textContent='This scene needs WebGL. Try another browser or device.';return}
+const dpr=Math.min(devicePixelRatio,2);ren.setPixelRatio(dpr);ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;
+document.body.prepend(ren.domElement);
+const scene=new T.Scene();scene.background=new T.Color(0x080a11);
+const cam=new T.PerspectiveCamera(40,1,.1,100);
+
+/* studio reflections */
+const env=new T.Scene();env.background=new T.Color(0x10141f);
+[[0xffffff,5,-5,3,3,1.2,7],[0x9cc4ff,3,5,2,-1,1,6],[0xff8a3a,3,1,-2,5,7,.8],[0xffffff,2,0,7,0,5,5],[0xbcd0ee,.8,2,1,6,2,4]].forEach(([c,i,x,y,z,w,h])=>{
+ const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(i),side:2}));m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m)});
+const envMap=new T.PMREMGenerator(ren).fromScene(env,.03).texture;
+const key=new T.DirectionalLight(0xdbe8ff,.7);key.position.set(-3,5,4);scene.add(key);
+const fire=new T.PointLight(0xff6a10,0,9);fire.position.y=-.6;scene.add(fire);
+
+/* pot */
+const cut={value:-2},heat={value:1};
+const mat=(rough)=>{const m=new T.MeshStandardMaterial({color:0xd5dae1,metalness:1,roughness:rough,envMap,side:2});
+ m.onBeforeCompile=s=>{s.uniforms.uCut=cut;s.uniforms.uHeat=heat;
+  s.vertexShader='varying float vH;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvH=(modelMatrix*vec4(transformed,1.)).y;');
+  s.fragmentShader='varying float vH;uniform float uCut,uHeat;\n'+s.fragmentShader
+   .replace('#include <clipping_planes_fragment>','if(vH>uCut)discard;')
+   .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=vec3(1.,.25,.02)*uHeat*uHeat*1.4+vec3(3.,1.3,.3)*smoothstep(.12,0.,uCut-vH);')};
+ return m};
+const prof=[[0,-1],[1.15,-1],[1.32,-.93],[1.42,-.75],[1.5,.5],[1.6,.56],[1.62,.63],[1.55,.67],[1.46,.62],[1.38,-.72],[1.1,-.9],[0,-.9]].map(p=>V(...p));
+const lidP=[[1.57,0],[1.55,.07],[1.2,.24],[.7,.37],[.2,.43],[0,.43]].map(p=>V(...p));
+const pot=new T.Group(),lid=new T.Group();scene.add(pot,lid);
+const body=mat(.27),shine=mat(.13),black=new T.MeshStandardMaterial({color:0x15161a,roughness:.4,metalness:.3,envMap});
+pot.add(new T.Mesh(new T.LatheGeometry(prof,96),body));
+[-1,1].forEach(d=>{const h=new T.Mesh(new T.TorusGeometry(.42,.085,16,48,Math.PI),shine);h.rotation.set(Math.PI/2,0,-d*Math.PI/2);h.position.set(d*1.49,.34,0);pot.add(h)});
+[-.72,-.66,.38].forEach(y=>{const r=new T.Mesh(new T.TorusGeometry(1.425+(y+.75)*.064,.008,8,96),shine);r.rotation.x=Math.PI/2;r.position.y=y;pot.add(r)});
+lid.add(new T.Mesh(new T.LatheGeometry(lidP,96),shine));
+const knob=new T.Mesh(new T.LatheGeometry([[0,0],[.14,0],[.1,.12],[.24,.22],[.22,.3],[0,.33]].map(p=>V(...p)),48),black);knob.position.y=.42;lid.add(knob);
+
+/* particles: ingot, melt, pot */
+const N=innerWidth<700?16000:32000,A=new Float32Array(N*3),B=new Float32Array(N*3),C=new Float32Array(N*3),S=new Float32Array(N);
+const bars=[[-.72,-.92],[.72,-.92],[0,-.46]];
+for(let i=0;i<N;i++){S[i]=R();
+ const b=bars[i%3],y=R(),f=Math.floor(R()*3),w=.62-y*.14;
+ let x=(R()*2-1)*w,z=(R()*2-1)*.45,yy=y;
+ if(f==0)yy=1;else if(f==1)x=R()<.5?-w:w;else z=R()<.5?-.45:.45;
+ A.set([b[0]+x,b[1]+yy*.4-.2,z],i*3);
+ const r=Math.sqrt(R())*1.9,a=R()*6.283;B.set([Math.cos(a)*r,-1.08+R()*.14*(2-r),Math.sin(a)*r],i*3);
+ const k=1+Math.floor(R()*7),p=prof[k-1],q=prof[k],t=R(),pr=p.x+(q.x-p.x)*t,a2=R()*6.283;
+ C.set([Math.cos(a2)*pr,p.y+(q.y-p.y)*t,Math.sin(a2)*pr],i*3)}
+const g=new T.BufferGeometry();
+[['position',A,3],['b',B,3],['c',C,3],['s',S,1]].forEach(([n,d,k])=>g.setAttribute(n,new T.BufferAttribute(d,k)));
+const U={u:{value:0},t:{value:0},px:{value:1}};
+const pts=new T.Points(g,new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+vertexShader:`attribute vec3 b,c;attribute float s;uniform float u,t,px;varying vec3 col;varying float al;
+vec3 spin(vec3 p,float a){float k=cos(a),n=sin(a);return vec3(p.x*k-p.z*n,p.y,p.x*n+p.z*k);}
+float st(float x){return smoothstep(0.,1.,clamp(x*1.5-s*.5,0.,1.));}
+void main(){
+ float m=st(u),f=st(u-1.),e=st(u-2.);
+ vec3 q=spin(b,t*(1.1-length(b.xz)*.4));q.y+=sin(length(b.xz)*7.-t*3.)*.05;
+ vec3 p=mix(position,q,m);p.y+=sin(m*3.1416)*s*.7;
+ vec3 v=spin(c,sin(f*3.1416)*(2.+s*2.));v.y+=sin(f*3.1416)*(s*1.8);
+ p=mix(p,v,f);
+ vec3 o=spin(normalize(c+vec3(.001))*(2.2+s*2.2),t*.12+s*6.);o.y=mod(s*13.+t*.15,3.6)-1.1;
+ p=mix(p,o,e);
+ vec3 hot=mix(vec3(1.,.18,.01),vec3(1.,.72,.22),pow(.5+.5*sin(s*40.+t*2.),2.));
+ col=mix(vec3(.45,.56,.72),hot,m);col=mix(col,vec3(1.,.66,.28),e);
+ al=mix(mix(.55,.3,m),.55,f);al=mix(al,.35*step(.86,s),e);
+ vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
+ gl_PointSize=(1.5+step(.985,s)*5.)*px*7./-mv.z;}`,
+fragmentShader:`varying vec3 col;varying float al;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;gl_FragColor=vec4(col,al*(1.-d*d));}`}));
+pts.frustumCulled=false;scene.add(pts);
+
+/* floor with ripples */
+const F={t:U.t,g:{value:0},rp:{value:[0,1,2,3,4].map(()=>new T.Vector3(0,0,-99))}};
+const floor=new T.Mesh(new T.PlaneGeometry(60,60),new T.ShaderMaterial({uniforms:F,
+vertexShader:`varying vec2 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+fragmentShader:`uniform float t,g;uniform vec3 rp[5];varying vec2 p;void main(){
+float d=length(p),w=0.;for(int i=0;i<5;i++){float a=t-rp[i].z,r=length(p-rp[i].xy)-a*2.;w+=exp(-r*r*30.)*exp(-a*1.3);}
+vec3 bg=vec3(.0005,.0008,.0027),c=bg+vec3(.012,.017,.03)*exp(-d*.45);
+c+=vec3(.55,.13,.01)*g*exp(-d*d*.22);
+c*=1.-.7*exp(-d*d*.7)*(1.-g);
+c+=vec3(.02,.028,.045)*smoothstep(.03,0.,abs(fract(d*.9)-.5)-.0)*exp(-d*.5);
+c+=mix(vec3(.25,.45,.8),vec3(1.,.5,.1),g)*w;
+c=mix(c,bg,smoothstep(5.,14.,d));
+gl_FragColor=vec4(pow(c,vec3(.4545)),1.);}`}));
+scene.background=new T.Color(0x080a11);floor.rotation.x=-Math.PI/2;floor.position.y=-1.17;scene.add(floor);
+
+/* stages */
+const caps=['Raw aluminium ingots','Heat turns metal liquid (pure aluminium melts near 660 °C)','The glow gathers into a shape','Cooled, polished and lidded'];
+let u=0,goal=0,auto=!matchMedia('(prefers-reduced-motion:reduce)').matches,hold=0,shown=-1;
+if(!auto){u=goal=3;$('#play').textContent='Play'}
+const setAuto=v=>{auto=v;hold=0;$('#play').textContent=v?'Pause':'Play'};
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{setAuto(false);goal=+b.dataset.s});
+$('#play').onclick=()=>setAuto(!auto);
+
+/* camera and input */
+let az=.55,el=.33,zoom=1,moved=0,pinch=0;const ptr=new Map(),ray=new T.Raycaster(),el3=ren.domElement;let ri=0;
+el3.onpointerdown=e=>{el3.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=ptr.size>1?99:0;pinch=0};
+el3.onpointermove=e=>{const o=ptr.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+ if(ptr.size>1){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom=Math.min(1.7,Math.max(.65,zoom*pinch/d));pinch=d}
+ else{az+=dx*.007;el=Math.min(1.2,Math.max(.06,el+dy*.005))}};
+el3.onpointercancel=e=>ptr.delete(e.pointerId);
+el3.onpointerup=e=>{ptr.delete(e.pointerId);if(moved>8)return;
+ ray.setFromCamera(V(e.clientX/el3.clientWidth*2-1,1-e.clientY/el3.clientHeight*2),cam);
+ const h=ray.intersectObject(floor)[0];if(h)F.rp.value[ri++%5].set(h.point.x,h.point.z,U.t.value)};
+el3.onwheel=e=>{zoom=Math.min(1.7,Math.max(.65,zoom+e.deltaY*.001))};
+const size=()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();U.px.value=dpr*innerHeight/800};
+addEventListener('resize',size);size();
+
+const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+let last=performance.now();
+ren.setAnimationLoop(now=>{
+ const dt=Math.min(.05,(now-last)/1000);last=now;U.t.value+=dt;
+ if(auto){if(Math.abs(goal-u)<.01){hold+=dt;if(hold>(goal==3?6:1.6)){hold=0;goal=(goal+1)%4;if(!goal)u=0}}}
+ u+=Math.sign(goal-u)*Math.min(Math.abs(goal-u),dt*.45);U.u.value=u;
+ cut.value=u<1.9?-2:-1.05+sm(1.9,2.6,u)*2.6;
+ heat.value=1-sm(2.3,3,u);
+ pot.visible=u>1.9;lid.visible=u>2.45;lid.position.y=.66+(1-sm(2.5,3,u))*1.5;lid.rotation.y=(1-sm(2.5,3,u))*3;
+ const g_=sm(.1,1,u)*(1-sm(2.2,3,u));F.g.value=g_;fire.intensity=g_*3;
+ const s=Math.round(u);if(s!==shown){shown=s;$('#cap').textContent=caps[s];document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===s))}
+ if(!ptr.size&&auto)az+=dt*.1;
+ const d=7.4*zoom*Math.max(1,.95/cam.aspect);
+ cam.position.set(Math.sin(az)*Math.cos(el)*d,Math.sin(el)*d,Math.cos(az)*Math.cos(el)*d);cam.lookAt(0,-.05,0);
+ ren.render(scene,cam)});
+})();
+</script></body></html>
